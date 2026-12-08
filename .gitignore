@@ -1,0 +1,25 @@
+# Local environment configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Runtime output
+storage/logs/*
+!storage/logs/.gitignore
+*.log
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+
+# Optional future dependency directory
+vendor/
+!assets/vendor/
+!assets/vendor/**

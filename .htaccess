@@ -1,0 +1,9 @@
+Options -Indexes
+
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "^(?:composer\.(?:json|lock)|phpunit\.xml|README(?:\.md)?)$">
+    Require all denied
+</FilesMatch>

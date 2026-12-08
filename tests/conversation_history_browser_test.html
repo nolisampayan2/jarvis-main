@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="jarvis-csrf-token" content="test-token">
+  <meta name="jarvis-chat-endpoint" content="/api/chat.php">
+  <meta name="jarvis-conversations-endpoint" content="/api/conversations.php">
+  <meta name="jarvis-messages-endpoint" content="/api/messages.php">
+  <meta name="jarvis-persistence-enabled" content="true">
+  <title>Conversation history browser test</title>
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script>
+    (() => {
+      const disabled = new URLSearchParams(location.search).get('disabled') === '1';
+      const errorStatus = Number(new URLSearchParams(location.search).get('error')) || 0;
+      if (disabled) document.querySelector('meta[name="jarvis-persistence-enabled"]').content = 'false';
+      const requests = [];
+      let delayedResolve = null;
+      window.__historyFixture = {
+        requests,
+        releaseDelayed() { if (delayedResolve) delayedResolve(); }
+      };
+      const jsonResponse = (status, payload) => Promise.resolve({
+        ok: status >= 200 && status < 300,
+        status,
+        text: async () => JSON.stringify(payload)
+      });
+      window.fetch = async (url, options) => {
+        try {
+          const parsed = new URL(url, location.href);
+          requests.push({ path: parsed.pathname, search: parsed.search, method: options.method });
+        if (parsed.pathname.endsWith('/api/chat.php')) {
+          return jsonResponse(200, { data: { message: { role: 'assistant', content: 'Session reply' } } });
+        }
+        if (parsed.pathname.endsWith('/api/conversations.php')) {
+          if (errorStatus) return jsonResponse(errorStatus, { error: { code: 'fixture_error' } });
+          if (parsed.searchParams.has('cursor')) {
+            return jsonResponse(200, { data: { conversations: [{
+              id: 9, title: 'Second page', status: 'active', last_message_at: null,
+              created_at: '2026-10-18T08:00:00Z', updated_at: '2026-10-18T08:00:00Z'
+            }], next_cursor: null } });
+          }
+          return jsonResponse(200, { data: { conversations: [{
+            id: 7, title: '<img src=x onerror=alert(1)> Safe title', status: 'active',
+            last_message_at: '2026-10-20T10:00:00Z', created_at: '2026-10-20T09:00:00Z', updated_at: '2026-10-20T10:00:00Z'
+          }, {
+            id: 8, title: 'Stale response target', status: 'active',
+            last_message_at: '2026-10-19T10:00:00Z', created_at: '2026-10-19T09:00:00Z', updated_at: '2026-10-19T10:00:00Z'
+          }], next_cursor: 'page_2' } });
+        }
+        if (parsed.pathname.endsWith('/api/messages.php')) {
+          const id = Number(parsed.searchParams.get('conversation_id'));
+          if (id === 7 && !parsed.searchParams.has('cursor')) {
+            await new Promise((resolve) => { delayedResolve = resolve; });
+            return jsonResponse(200, { data: { messages: [{
+              id: 11, role: 'user', content: '<img src=x onerror=alert(1)>', model: null,
+              input_tokens: null, output_tokens: null, created_at: '2026-10-20T09:59:00Z'
+            }, {
+              id: 12, role: 'assistant', content: '**Safe bold** <script>alert(1)<\/script>', model: 'mock',
+              input_tokens: 2, output_tokens: 3, created_at: '2026-10-20T10:00:00Z'
+            }], next_cursor: 10 } });
+          }
+          if (id === 7) {
+            return jsonResponse(200, { data: { messages: [{
+              id: 10, role: 'user', content: 'Older message', model: null,
+              input_tokens: null, output_tokens: null, created_at: '2026-10-20T09:58:00Z'
+            }], next_cursor: null } });
+          }
+          return jsonResponse(200, { data: { messages: [{
+            id: 20, role: 'assistant', content: 'Current conversation', model: 'mock',
+            input_tokens: 1, output_tokens: 1, created_at: '2026-10-19T10:00:00Z'
+          }], next_cursor: null } });
+        }
+          throw new Error(`Unexpected request: ${parsed.pathname}`);
+        } catch (error) {
+          document.documentElement.dataset.mockError = error && error.message ? error.message : String(error);
+          throw error;
+        }
+      };
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="backdrop" data-sidebar-close></div>
+    <aside class="sidebar" id="sidebar">
+      <button class="sidebar-close" data-sidebar-close type="button">Close</button>
+      <button class="new-chat" id="new-chat" type="button">New Chat</button>
+      <button class="nav-item is-active" data-view="chat" type="button">Chat</button>
+      <button class="nav-item" data-view="history" type="button">Chat History</button>
+      <button class="nav-item" data-view="settings" type="button">Settings</button>
+      <button class="nav-item" data-view="about" type="button">About</button>
+    </aside>
+    <main class="main-panel" data-workspace-view="chat">
+      <header class="topbar"><button id="menu-button" type="button" aria-expanded="false">Menu</button><h1 id="view-title">Assistant Interface</h1></header>
+      <section class="view view-chat is-visible" id="chat-view">
+        <div class="chat-feed" id="chat-feed"><div class="welcome" id="welcome">Welcome</div></div>
+        <div class="composer-region"><form class="composer" id="message-form"><textarea id="message-input" maxlength="1200"></textarea><span id="char-count"></span><button id="send-button" type="submit">Send</button></form></div>
+      </section>
+      <section class="view content-view" id="history-view" hidden>
+        <div class="content-card history-card"><p id="history-description">History</p><div id="history-status"></div><div id="history-list"></div><button id="history-load-more" type="button" hidden>Load More Conversations</button></div>
+      </section>
+      <section class="view" id="settings-view" hidden><input id="motion-toggle" type="checkbox"><input id="contrast-toggle" type="checkbox"></section>
+      <section class="view" id="about-view" hidden>About</section>
+    </main>
+  </div>
+  <script src="../assets/vendor/markdown-it/markdown-it.min.js" defer></script>
+  <script src="../assets/vendor/dompurify/purify.min.js" defer></script>
+  <script src="../assets/js/markdown-renderer.js" defer></script>
+  <script src="../assets/js/chat-api-client.js" defer></script>
+  <script src="../assets/js/conversation-api-client.js" defer></script>
+  <script src="../assets/js/app.js" defer></script>
+  <script src="conversation_history_browser_test.js" defer></script>
+  <pre id="test-output" aria-live="polite"></pre>
+</body>
+</html>

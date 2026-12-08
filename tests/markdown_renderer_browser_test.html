@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JARVIS Markdown renderer isolated test</title>
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+  <pre class="sr-only" id="test-output">Running...</pre>
+  <div class="app-shell" style="display:block">
+    <main class="main-panel" style="grid-template-rows:minmax(0,1fr)" data-workspace-view="chat">
+      <section class="view view-chat is-visible">
+        <div class="chat-feed">
+          <div class="message-list">
+            <article class="message assistant" aria-label="JARVIS response">
+              <div class="message-avatar" aria-hidden="true">J</div>
+              <div class="message-body">
+                <p class="message-meta">JARVIS // MARKDOWN TEST</p>
+                <div class="message-bubble markdown-content" id="visual-markdown"></div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/vendor/markdown-it/markdown-it.min.js"></script>
+  <script src="../assets/vendor/dompurify/purify.min.js"></script>
+  <script src="../assets/js/markdown-renderer.js"></script>
+  <script src="markdown_renderer_browser_test.js"></script>
+</body>
+</html>
